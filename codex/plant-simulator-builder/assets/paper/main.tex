@@ -1,0 +1,345 @@
+% main.tex: template and worked example of a simulator paper.
+%
+% The text below is a complete short paper about the starter kit's example app
+% (apps/tank-heater). It is here to show the structure, the level of detail and
+% the way measured numbers are reported. For a new paper keep the section
+% skeleton and the "TEMPLATE" notes, and replace every sentence. Do not reuse
+% the prose: each paper is written independently (references/paper.md).
+%
+% Build:   latexmk -pdf main.tex      or      tectonic main.tex
+% Every number in this file is logged in NOTES.md with the command behind it.
+\documentclass[10pt,twocolumn]{article}
+\usepackage[margin=18mm,columnsep=6mm]{geometry}
+\usepackage{simpaper}
+
+\simtitle{Flow-Dependent Dead Time in Temperature Control of a Steam-Heated Tank: A Simulation Study}
+% TEMPLATE: the owner supplies authors. Never infer them.
+\simauthor{Author One}{Affiliation One}
+\simauthor{Author Two}{Affiliation Two}
+\simcontact{corresponding author contact, supplied by the owner}
+\simstatus{Synthetic educational model v1. Parameters are illustrative and do not describe any operating facility.}
+
+\begin{document}
+\raggedbottom
+\twocolumn[
+\maketitle
+\begin{quote}\small
+% TEMPLATE: 150 to 200 words. Problem, model, controller, main numbers, purpose. No citations.
+\textbf{Abstract.}
+Temperature loops on flow-through heaters are commonly tuned at the design
+throughput and then operated at reduced rates, where they are prone to
+sustained oscillation. This paper examines the mechanism on a three-state
+simulation of a steam-heated stirred tank whose temperature sensor sits
+downstream in the outlet pipe. An energy balance gives a process gain and a
+time constant that both vary inversely with feed flow, and the transport delay
+to the sensor does the same. At the design flow of \qty{5}{\kg\per\s} an
+open-loop step identifies a gain of \qty{0.70}{\degC\per\%}, a time constant of
+\qty{390}{\s} and an apparent dead time of \qty{30}{\s}. A proportional-integral
+controller with a gain of \qty{12}{\%\per\degC} is steady at that flow and
+enters a limit cycle of \qty{4.7}{\degC} peak to peak at \qty{2}{\kg\per\s}.
+Halving the gain removes the oscillation. Static feedforward from the measured
+feed flow reduces the peak deviation after a flow step from \qty{2.0}{\degC} to
+\qty{0.14}{\degC}. In a combined disturbance sequence, neither retuning nor
+feedforward alone keeps the temperature within \qty{1.5}{\degC} for \pct{95} of
+the time, and the two together do so on all 31 noise realizations tested. The
+study is intended as a reproducible teaching case.
+\simstatusline
+\end{quote}
+\bigskip
+]
+
+\section{Introduction}
+% TEMPLATE: the industrial problem, why it is hard, a history specific to this
+% process with citations, the gap, then the purpose sentence and a roadmap.
+Flow-through heaters are among the most common unit operations in the process
+industries, and the outlet temperature loop is often the first loop a new
+engineer is asked to tune. The loop looks benign at the design rate. The
+difficulty appears at turndown, when the same controller settings produce a
+slow oscillation of the steam valve that operators usually cure by placing the
+loop in manual.
+
+The tuning problem for a lag with dead time has a long history. Ziegler and
+Nichols gave the first widely used settings from a step response
+\cite{ziegler1942}. Internal model control related the controller gain to the
+ratio of time constant to dead time and to a chosen closed-loop speed
+\cite{rivera1986}, and later rules simplified that relation for practical use
+\cite{skogestad2003}. A reassessment of the step-response method showed how
+strongly robustness depends on the normalized dead time \cite{astrom2004}. All
+of these rules take the process parameters as fixed. In a heater they are not
+fixed, because every one of them depends on throughput.
+
+The purpose of this paper is to quantify, on a small reproducible model, how
+the process gain, the time constant and the dead time of a steam-heated tank
+change with feed flow, and to measure how a fixed-gain controller, a retuned
+controller and a feedforward structure respond. Section~\ref{sec:process}
+describes the process. Section~\ref{sec:model} gives the model and its
+parameters. Section~\ref{sec:meas} covers the instrument and the valve.
+Section~\ref{sec:control} states the controller as implemented.
+Sections~\ref{sec:study} and~\ref{sec:results} present the cases and the
+measured results, and Section~\ref{sec:limits} lists the limitations.
+
+\section{Process description}\label{sec:process}
+% TEMPLATE: equipment and duty. Figure 1 is drawn for the paper, never a
+% screenshot and never a copy of a source drawing.
+A stirred tank of constant holdup receives a liquid feed and is heated by
+steam condensing in a coil (Fig.~\ref{fig:schematic}). The liquid leaves
+through an outlet pipe. The temperature transmitter is installed in that
+pipe, downstream of the tank, so the controller sees the tank temperature
+after a transport delay. A temperature controller positions the steam valve.
+The feed flow is measured and is available to the controller as a
+feedforward signal.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[sim]
+  \node[hot vessel] (tank) at (0,0) {Tank\\[-1pt]$M,\ T$};
+  \pic at (0,-0.85) {coil};
+  \draw[stream] (-3.2,0.8) -- node[below, pos=0.45]{feed $F,\ T_f$} (tank.west |- 0,0.8);
+  \draw[stream] (tank.east |- 0,-0.2) -- (4.1,-0.2) node[above left]{product};
+  \node[instrument] (ft) at (-2.6,1.75) {FT};
+  \draw[simink, line width=0.5pt] (ft.south) -- (-2.6,0.8);
+  \node[instrument] (tt) at (3.0,0.75) {TT};
+  \draw[simink, line width=0.5pt] (tt.south) -- (3.0,-0.2);
+  \node[controller] (tc) at (1.2,2.0) {TC};
+  \draw[signal] (tt.north) |- (tc.east);
+  \draw[signal] (ft.north) |- (-0.2,2.35) -- (tc.north west);
+  \draw[utility] (-3.0,-1.9) -- node[below, pos=0.3]{steam} (-1.4,-1.9) -- (-0.7,-1.9) |- (-0.7,-0.85);
+  \pic at (-1.9,-1.9) {valve};
+  \draw[signal] (tc.west) -| (-1.9,-1.52);
+  \node[note] at (2.3,-0.6) {delay $\theta_p = m_p/F$};
+\end{tikzpicture}
+\caption{Steam-heated tank with the temperature sensor in the outlet pipe.
+Solid lines are process streams, dashed lines are instrument signals. The
+flow transmitter supplies the optional feedforward.}
+\label{fig:schematic}
+\end{figure}
+
+\section{Model}\label{sec:model}
+% TEMPLATE: variable table, balances, constitutive relations, parameter table
+% with basis, numbered assumptions, steady state and linearization.
+The variables are listed in Table~\ref{tab:vars}. An energy balance on the
+well-mixed contents gives
+\begin{equation}
+M c_p \frac{\dd T}{\dd t} = F c_p\,(T_f - T) + Q_{\max}\,v - UA\,(T - T_a),
+\label{eq:energy}
+\end{equation}
+where $v$ is the valve position as a fraction. The valve follows its command
+$u$ with a first-order lag,
+\begin{equation}
+\tau_v \frac{\dd v}{\dd t} = u - v .
+\label{eq:valve}
+\end{equation}
+A third state integrates the right side of \eqref{eq:energy} and is used only
+to check energy conservation.
+
+\begin{table}[t]
+\caption{Variables.}\label{tab:vars}
+\centering\small
+\begin{tabular}{@{}llL{38mm}@{}}
+\toprule
+Symbol & Unit & Meaning\\
+\midrule
+$T$ & \unit{\degC} & tank temperature (truth)\\
+$T_m$ & \unit{\degC} & measured temperature\\
+$v$ & 1 & valve position, 0 to 1\\
+$u$ & 1 & valve command, 0 to 1\\
+$F$ & \unit{\kg\per\s} & feed flow (disturbance)\\
+$T_f$ & \unit{\degC} & feed temperature (disturbance)\\
+$T_{sp}$ & \unit{\degC} & setpoint\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\caption{Parameters. All values are illustrative.}\label{tab:params}
+\centering\small
+\begin{tabular}{@{}lrlL{30mm}@{}}
+\toprule
+Symbol & Value & Unit & Basis\\
+\midrule
+$M$ & 2000 & \unit{\kg} & chosen holdup\\
+$c_p$ & 4.18 & \unit{\kJ\per(\kg\,\K)} & water\\
+$UA$ & 0.5 & \unit{\kW\per\K} & small heat loss\\
+$T_a$ & 20 & \unit{\degC} & ambient\\
+$Q_{\max}$ & 1500 & \unit{\kW} & design valve near \pct{57}\\
+$\tau_v$ & 5 & \unit{\s} & typical actuator\\
+$m_p$ & 100 & \unit{\kg} & pipe holdup to sensor\\
+$\tau_s$ & 8 & \unit{\s} & thermowell\\
+$\sigma$ & 0.05 & \unit{\degC} & sensor noise\\
+$T_{trip}$ & 90 & \unit{\degC} & high-temperature trip\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The assumptions are as follows.
+\begin{enumerate}\setlength{\itemsep}{0pt}
+\item The contents are perfectly mixed and the holdup is constant.
+\item Physical properties are constant.
+\item Steam duty is proportional to valve position, with no condensate or
+      pressure dynamics.
+\item The outlet pipe is in plug flow and loses no heat.
+\item Above $T_{trip}$ a latched trip holds the steam valve closed.
+\end{enumerate}
+
+Setting the derivative in \eqref{eq:energy} to zero and differentiating gives
+the process gain and time constant,
+\begin{equation}
+K_p = \frac{Q_{\max}}{F c_p + UA}, \qquad
+\tau_p = \frac{M c_p}{F c_p + UA}.
+\label{eq:gain}
+\end{equation}
+Both vary nearly as $1/F$. At \qty{5}{\kg\per\s} the values are
+\qty{0.701}{\degC\per\%} and \qty{391}{\s}. At \qty{2}{\kg\per\s} they are
+\qty{1.69}{\degC\per\%} and \qty{944}{\s}, a factor of 2.4 in each.
+
+\section{Measurement and actuation}\label{sec:meas}
+% TEMPLATE: delay, lag, noise, range of each instrument, actuator limits, and
+% what the controller can and cannot see.
+The sensor reads the tank temperature delayed by the pipe transit time
+$\theta_p = m_p/F$, which is \qty{20}{\s} at the design flow and \qty{50}{\s}
+at \qty{2}{\kg\per\s}. The delayed value passes through a first-order lag
+$\tau_s$ and receives additive Gaussian noise of standard deviation $\sigma$
+from a seeded generator. The controller receives a measurement packet
+containing $T_m$, the measured feed flow and the valve position. It has no
+access to $T$ or to the plant parameters. Its feedforward uses nominal values
+of $c_p$, $Q_{\max}$ and $T_f$ fixed at design time.
+
+\section{Control}\label{sec:control}
+% TEMPLATE: the controller as implemented, checked against the code line by
+% line: form, anti-windup, modes, tracking, feedforward, scan period, tuning.
+The controller runs once per second. The measurement is first filtered with
+a first-order filter of time constant $\tau_F$ (\qty{10}{\s} by default). A
+velocity-form PI algorithm then updates the command, expressed in percent,
+\begin{equation}
+\Delta u_k = K_c\left[(e_k - e_{k-1}) + \frac{\Delta t}{\tau_I}\,e_k\right],
+\qquad e_k = T_{sp} - T_{m,k}^{F},
+\end{equation}
+with the emitted output clamped to 0 to \pct{100} and back-calculation applied
+to the integral term only. In manual mode the algorithm tracks the operator's
+output, so a return to automatic is bumpless. The optional static feedforward
+is the nominal steady-state valve position,
+\begin{equation}
+u_{ff} = \frac{F_m\,\hat c_p\,(T_{sp} - \hat T_f)}{\hat Q_{\max}},
+\end{equation}
+added as the controller bias. Because $\hat T_f$ is a constant, a change in
+feed temperature is left to feedback. Switching the feedforward in or out
+transfers the change in bias to the integral term on that scan.
+
+\section{Simulation study}\label{sec:study}
+% TEMPLATE: scenario table, numerical method, metrics with windows.
+The model is integrated with a fourth-order Runge--Kutta method at a fixed
+step of \qty{0.5}{\s}. All cases use the same noise seed unless stated.
+Table~\ref{tab:cases} lists the cases. The band used for scoring is
+$\pm\qty{1.5}{\degC}$ on the true temperature. Valve travel is the summed
+absolute change of the command over the stated window.
+
+\begin{table}[t]
+\caption{Cases. Events are step changes at the stated time.}\label{tab:cases}
+\centering\small
+\begin{tabular}{@{}lL{30mm}L{34mm}@{}}
+\toprule
+Case & Settings & Event\\
+\midrule
+A & manual & valve $+\pct{10}$ at \qty{60}{\s}\\
+B & $K_c{=}12$, $\tau_I{=}300$ & $F$ to 2 at \qty{60}{\s}\\
+C & $K_c{=}6$, $\tau_I{=}300$ & as B\\
+D & $K_c{=}6$, ff off and on & $F$ step up and back\\
+E & see Table~\ref{tab:challenge} & $F$ to 3 at 120, $T_f$ to 10 at 600, $F$ to 6.5 at \qty{1020}{\s}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Results}\label{sec:results}
+% TEMPLATE: measured results table, one full-width screenshot at a named case
+% and instant, discussion tied to each number, negative results included.
+\subsection{Identification at the design flow}
+In case A the temperature rose \qty{7.0}{\degC} for the \pct{10} valve step, a
+gain of \qty{0.70}{\degC\per\%} that agrees with \eqref{eq:gain}. The
+\pct{28} and \pct{63} points of the measured response arrived \qty{160}{\s} and
+\qty{420}{\s} after the step. The two-point method gives a time constant of
+\qty{390}{\s} and an apparent dead time of \qty{30}{\s}, which is the
+\qty{20}{\s} pipe delay plus most of the valve and thermowell lags.
+
+\subsection{Turndown with fixed tuning}
+With $K_c = \qty{12}{\%\per\degC}$ the loop was steady at the design flow.
+After the turndown to \qty{2}{\kg\per\s} it entered a sustained oscillation.
+Over \qty{2400}{\s} to \qty{3000}{\s} the true temperature swung
+\qty{4.7}{\degC} peak to peak and the valve command swung \qty{50}{\%}
+(Fig.~\ref{fig:screen}). With $K_c = \qty{6}{\%\per\degC}$ (case C) the swing
+over the same window was \qty{0.02}{\degC}. The loop gain $K_c K_p$ rose by
+the factor 2.4 of \eqref{eq:gain} while the pipe delay rose from \qty{20}{\s}
+to \qty{50}{\s}, and the higher controller gain had no margin left for either.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/app-screenshot.png}
+\caption{The simulator in case B at \qty{1500}{\s}, with
+$K_c = \qty{12}{\%\per\degC}$ and the feed at \qty{2}{\kg\per\s}. The upper
+trend shows the setpoint, the measured temperature and the true temperature,
+which leads the measurement by the pipe delay. The lower trend shows the
+valve command reaching its lower limit on each cycle.}
+\label{fig:screen}
+\end{figure*}
+
+\subsection{Feedforward}
+In case D the peak deviation after the flow step up was \qty{2.03}{\degC}
+with feedback alone and \qty{0.14}{\degC} with the feedforward. After the
+step back the values were \qty{1.82}{\degC} and \qty{0.15}{\degC}.
+
+\subsection{Combined sequence}
+Table~\ref{tab:challenge} gives the results for case E, scored from
+\qty{60}{\s} to \qty{1500}{\s}. Weak feedback alone failed, as expected.
+The best feedback-only tuning found reached \pct{79.0} in band at nearly twice
+the valve travel. Feedforward with the weak tuning failed as well, because
+the feed-temperature step is invisible to it. Only the combination met the
+\pct{95} criterion. Repeating the two extreme rows on 31 noise seeds, at the
+native step and at half the step, gave no pass for the weak tuning and 31
+passes of 31 for the combination.
+
+\begin{table}[t]
+\caption{Case E, \qty{60}{\s} to \qty{1500}{\s}. Pass requires at least
+\pct{95} in band and at most \pct{250} valve travel.}\label{tab:challenge}
+\centering\small
+\begin{tabular}{@{}L{31mm}rrr@{}}
+\toprule
+Settings & In band & Worst & Travel\\
+($K_c$, $\tau_I$, ff) & (\%) & (\unit{\degC}) & (\%)\\
+\midrule
+3, 600, off & 26.3 & 8.65 & 73\\
+12, 200, off & 79.0 & 4.36 & 240\\
+3, 600, on & 45.7 & 2.84 & 87\\
+8, 250, on & 100.0 & 1.24 & 125\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Limitations}\label{sec:limits}
+% TEMPLATE: what the model omits, where it is invalid, what was not validated,
+% robustness boundaries from the sweep.
+The model is synthetic and has not been compared with data from any plant.
+Steam-side dynamics, condensate flooding of the coil and valve nonlinearity
+are omitted, and each of these changes the gain at low duty in a real heater.
+The feedback-only row of Table~\ref{tab:challenge} is the best of a manual
+search and is not a proven optimum. The feedforward was given exact nominal
+values of $c_p$ and $Q_{\max}$, so its benefit here is an upper bound.
+
+\section{Conclusion}
+% TEMPLATE: what was shown, with the key numbers. No new material.
+On a steam-heated tank with a downstream sensor, the process gain, the time
+constant and the dead time all scale with the inverse of feed flow. A PI
+controller that was steady at \qty{5}{\kg\per\s} cycled by \qty{4.7}{\degC} at
+\qty{2}{\kg\per\s}, and halving its gain restored stability. Feedforward from
+feed flow reduced the peak deviation by a factor of about 14 for flow
+disturbances and did nothing for a feed-temperature disturbance. Tuning for
+the lowest rate and adding the feedforward together met a band criterion that
+neither met alone.
+
+\paragraph{Availability.}
+% TEMPLATE: where the app and data are, license, model version string.
+The simulator, its measurement script and the data behind every number in
+this paper are distributed with the model version string
+``synthetic educational model v1''.
+
+\bibliographystyle{unsrt}
+\bibliography{refs}
+\end{document}

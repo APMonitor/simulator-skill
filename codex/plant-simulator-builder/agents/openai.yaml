@@ -1,0 +1,8 @@
+# Optional interface metadata for Codex. Verify field names against the
+# current Codex skills documentation before relying on them.
+interface:
+  display_name: "Plant Simulator Builder"
+  short_description: "Turn plant documents into a control simulator app and a technical paper"
+  default_prompt: "Use the plant-simulator-builder skill. Start at phase 0: fill the project profile and tell me which questions only I can answer."
+policy:
+  allow_implicit_invocation: true
