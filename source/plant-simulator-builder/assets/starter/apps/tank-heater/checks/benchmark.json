@@ -1,0 +1,122 @@
+{
+ "step": {
+  "T_before": 60.02,
+  "T_final_at_3000s": 67.03,
+  "rise": 7.01,
+  "gain_C_per_pct": 0.701,
+  "t28_s": 160,
+  "t63_s": 420,
+  "tau_s": 390,
+  "deadtime_s": 30
+ },
+ "halfFlow": {
+  "tripped": true,
+  "trip_time_s": 1233,
+  "minutes_after_change": 19.6,
+  "T_at_600s": 79.39,
+  "hold_temp_if_no_trip": 98.2,
+  "delay_s": 40
+ },
+ "pOnly": {
+  "T_at_1500s": 64.04,
+  "offset": 0.96,
+  "valve_at_1500s": 62.8
+ },
+ "pi": {
+  "T_at_890s": 65.03,
+  "within_1p5_after_step_s": 72,
+  "cold_feed_dip": 1.82,
+  "dip_time_s": 127,
+  "T_at_1800s": 64.89,
+  "valve_at_890s": 64.1,
+  "valve_at_1800s": 78.2
+ },
+ "noise": [
+  {
+   "tauF": 0,
+   "travel_0_300s": 401,
+   "peak_dev_after_flow_step": 1.32
+  },
+  {
+   "tauF": 10,
+   "travel_0_300s": 27,
+   "peak_dev_after_flow_step": 1.42
+  },
+  {
+   "tauF": 40,
+   "travel_0_300s": 7,
+   "peak_dev_after_flow_step": 1.7
+  }
+ ],
+ "lowFlow": {
+  "delay_at_2kgs_s": 50,
+  "rows": [
+   {
+    "Kc": 12,
+    "swing_2400_3000s": 4.66,
+    "valve_swing": 50.4
+   },
+   {
+    "Kc": 6,
+    "swing_2400_3000s": 0.02,
+    "valve_swing": 0.4
+   },
+   {
+    "Kc": 4,
+    "swing_2400_3000s": 0.02,
+    "valve_swing": 0.3
+   }
+  ],
+  "delay_at_design_s": 20
+ },
+ "outOfReach": {
+  "T_at_900s": 73.62,
+  "valve_at_900s": 100,
+  "first_at_100pct_s": 61,
+  "back_within_1p5_s": 103,
+  "undershoot": 0.92,
+  "valve_leaves_100_after_s": 1
+ },
+ "feedforward": [
+  {
+   "ff": "off",
+   "peak_dev_flow_up": 2.03,
+   "peak_dev_flow_back": 1.82
+  },
+  {
+   "ff": "on",
+   "peak_dev_flow_up": 0.14,
+   "peak_dev_flow_back": 0.15
+  }
+ ],
+ "challenge": [
+  {
+   "label": "shipped",
+   "pass": false,
+   "in_band_pct": 26.3,
+   "worst": 8.65,
+   "travel": 73
+  },
+  {
+   "label": "suggested",
+   "pass": true,
+   "in_band_pct": 100,
+   "worst": 1.24,
+   "travel": 125
+  },
+  {
+   "label": "best feedback only (Kc 12 · tauI 200)",
+   "pass": false,
+   "in_band_pct": 79,
+   "worst": 4.36,
+   "travel": 240
+  },
+  {
+   "label": "feedforward with shipped tuning",
+   "pass": false,
+   "in_band_pct": 45.7,
+   "worst": 2.84,
+   "travel": 87
+  }
+ ]
+}
