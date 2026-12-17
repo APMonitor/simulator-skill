@@ -1,0 +1,101 @@
+% simpaper.sty: style for simulator papers.
+% Depends only on packages found in every TeX distribution.
+% Engine: pdflatex (with latexmk) or tectonic.
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{simpaper}[2026/01/01 simulator paper style]
+
+\RequirePackage[T1]{fontenc}
+% Scalable fonts when the host has them. No microtype: font expansion fails on
+% hosts that only have bitmap fonts in T1, and the template must build anywhere.
+\IfFileExists{lmodern.sty}{\RequirePackage{lmodern}}{}
+\RequirePackage[utf8]{inputenc}
+\RequirePackage{amsmath,amssymb}
+\RequirePackage{graphicx}
+\RequirePackage{booktabs}
+\RequirePackage{array}
+\RequirePackage{xcolor}
+\RequirePackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc,shapes.geometric}
+\RequirePackage[font=small,labelfont=bf]{caption}
+\RequirePackage[hidelinks]{hyperref}
+
+% ---------------------------------------------------------------- units
+% \qty{5}{\kg\per\s}   number, thin space, upright unit
+% \unit{\kW\per\K}     unit alone
+% \pct{12}             percentage
+% Small on purpose: no dependency on a units package that may be missing.
+\newcommand{\unit}[1]{\ensuremath{\mathrm{#1}}}
+\newcommand{\qty}[2]{\ensuremath{#1\,\mathrm{#2}}}
+\newcommand{\pct}[1]{\ensuremath{#1\,\%}}
+\newcommand{\degC}{^{\circ}\mathrm{C}}
+\newcommand{\per}{/}
+\newcommand{\kg}{kg}
+\newcommand{\s}{s}
+\newcommand{\kW}{kW}
+\newcommand{\kJ}{kJ}
+\newcommand{\K}{K}
+\newcommand{\dd}{\mathrm{d}}
+
+% ---------------------------------------------------------------- title block
+% The owner supplies authors. Leave the placeholders until then.
+%   \simtitle{...}
+%   \simauthor{Name}{Affiliation}          (repeat per author)
+%   \simcontact{how to reach the corresponding author}
+%   \simstatus{Synthetic educational model ...}   printed under the abstract
+\newcommand{\sim@authors}{}
+\newcommand{\simtitle}[1]{\title{#1}}
+\newcommand{\simauthor}[2]{%
+  \g@addto@macro\sim@authors{\begin{tabular}[t]{c}#1\\ \small\itshape #2\end{tabular}\quad}}
+\newcommand{\sim@contact}{}
+\newcommand{\simcontact}[1]{\renewcommand{\sim@contact}{#1}}
+\newcommand{\sim@status}{}
+\newcommand{\simstatus}[1]{\renewcommand{\sim@status}{#1}}
+\AtBeginDocument{\author{\sim@authors}\date{}}
+\newcommand{\simstatusline}{%
+  \ifx\sim@status\@empty\else\par\smallskip\noindent\textit{Model status:} \sim@status\fi
+  \ifx\sim@contact\@empty\else\par\noindent\textit{Contact:} \sim@contact\fi}
+
+% ---------------------------------------------------------------- colors
+% One role, one color, in every figure. Chosen to survive grayscale printing
+% together with the line styles below.
+\definecolor{simink}{HTML}{1F2933}
+\definecolor{simstream}{HTML}{1F4E79}
+\definecolor{simsp}{HTML}{2F6FDE}
+\definecolor{simpv}{HTML}{B85C00}
+\definecolor{simmv}{HTML}{0F766E}
+\definecolor{simwarm}{HTML}{F2D6DC}
+\definecolor{simcool}{HTML}{DCE9F5}
+\definecolor{simgray}{HTML}{6B7280}
+
+% ---------------------------------------------------------------- TikZ styles
+% Process lines are solid and heavy. Instrument signals are dashed and light.
+\tikzset{
+  sim/.style={font=\footnotesize, >={Latex[length=2mm]}, line cap=round},
+  vessel/.style={draw=simink, line width=0.8pt, rounded corners=3pt, fill=simcool,
+                 minimum width=22mm, minimum height=26mm, align=center},
+  hot vessel/.style={vessel, fill=simwarm},
+  block/.style={draw=simink, line width=0.6pt, minimum width=14mm, minimum height=7mm, align=center, fill=white},
+  stream/.style={draw=simstream, line width=1.1pt, ->},
+  utility/.style={draw=simmv, line width=1.1pt, ->},
+  signal/.style={draw=simgray, line width=0.5pt, dashed, ->},
+  instrument/.style={draw=simink, circle, line width=0.6pt, inner sep=0pt, minimum size=7mm, fill=white, font=\scriptsize},
+  controller/.style={instrument, double, double distance=0.6pt},
+  sum/.style={draw=simink, circle, inner sep=0pt, minimum size=4mm},
+  note/.style={font=\scriptsize, text=simgray, align=center},
+  % control valve: \pic at (x,y) {valve};  anchors: the pic origin is the valve center
+  pics/valve/.style={code={
+    \draw[simink, line width=0.6pt, fill=white] (-2.2mm,-1.4mm) -- (2.2mm,1.4mm) -- (2.2mm,-1.4mm) -- (-2.2mm,1.4mm) -- cycle;
+    \draw[simink, line width=0.6pt] (0,0) -- (0,2.6mm);
+    \draw[simink, line width=0.6pt, fill=white] (-1.6mm,2.6mm) arc (180:0:1.6mm) -- cycle;
+  }},
+  % heating coil inside a vessel: \pic at (x,y) {coil};
+  pics/coil/.style={code={
+    \draw[simmv, line width=0.9pt] (-7mm,0) -- (-5mm,0)
+      \foreach \i in {0,...,4} { -- ++(1mm,1.6mm) -- ++(1mm,-1.6mm) } -- (7mm,0);
+  }},
+}
+
+% ---------------------------------------------------------------- tables
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\renewcommand{\arraystretch}{1.08}
+\endinput
